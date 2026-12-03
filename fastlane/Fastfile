@@ -207,7 +207,7 @@ platform :android do
       package_name:            APP_ID,
       track:                   "internal",
       aab:                     File.join(FRONTEND, "android", "app", "build", "outputs", "bundle", "release", "app-release.aab"),
-      json_key_data:           ENV["PLAY_SERVICE_ACCOUNT_JSON"],
+      **play_credentials,
       skip_upload_apk:         true,
       skip_upload_metadata:    true,
       skip_upload_images:      true,
@@ -235,7 +235,7 @@ platform :android do
       package_name:            APP_ID,
       track:                   "internal",
       track_promote_to:        "production",
-      json_key_data:           ENV["PLAY_SERVICE_ACCOUNT_JSON"],
+      **play_credentials,
       skip_upload_apk:         true,
       skip_upload_aab:         true,
       # No store metadata is checked in yet — see the ios release lane note.
@@ -245,5 +245,16 @@ platform :android do
       # Optional staged rollout — start at 10 % and ramp via Play Console.
       # rollout: "0.1",
     )
+  end
+
+  def play_credentials
+    file = ENV["GOOGLE_APPLICATION_CREDENTIALS"].to_s
+    file = ENV["PLAY_JSON_KEY_FILE"].to_s if file.strip.empty?
+    return { json_key: File.expand_path(file) } unless file.strip.empty?
+
+    json = ENV["PLAY_SERVICE_ACCOUNT_JSON"].to_s
+    return { json_key_data: json } unless json.strip.empty?
+
+    UI.user_error!("Play credentials missing: configure GCP WIF (GOOGLE_APPLICATION_CREDENTIALS) or set PLAY_JSON_KEY_FILE / PLAY_SERVICE_ACCOUNT_JSON")
   end
 end
