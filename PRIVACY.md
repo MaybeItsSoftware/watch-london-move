@@ -131,7 +131,7 @@ your IP address because your device connects to them directly.
 | Service | Why | Their policy |
 |---|---|---|
 | **OpenFreeMap** | Serves the background map tiles. | <https://openfreemap.org/> |
-| **Vercel** | Hosts the website. | <https://vercel.com/legal/privacy-policy> |
+| **Cloudflare** | Hosts the website. | <https://www.cloudflare.com/privacypolicy/> |
 | **Railway** | Hosts the live-data backend. | <https://railway.com/legal/privacy> |
 | **Sentry** | Crash reporting, as above. | <https://sentry.io/privacy/> |
 

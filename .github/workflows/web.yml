@@ -54,7 +54,7 @@ jobs:
           fi
 
   deploy:
-    name: Build & deploy to Vercel
+    name: Build & deploy to Cloudflare
     needs: [check-release]
     # check-release is skipped entirely on a pull request, which would normally
     # skip this job with it. always() lets it run anyway, so the condition below
@@ -70,8 +70,9 @@ jobs:
       run:
         working-directory: frontend
     env:
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       SENTRY_ORG: ${{ secrets.SENTRY_ORG }}
       SENTRY_PROJECT: ${{ secrets.SENTRY_PROJECT }}
@@ -91,11 +92,11 @@ jobs:
         id: target
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "prod=" >> "$GITHUB_OUTPUT"
+            echo "prod=false" >> "$GITHUB_OUTPUT"
             echo "environment=preview" >> "$GITHUB_OUTPUT"
             echo "release=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
           else
-            echo "prod=--prod" >> "$GITHUB_OUTPUT"
+            echo "prod=true" >> "$GITHUB_OUTPUT"
             echo "environment=production" >> "$GITHUB_OUTPUT"
             echo "release=${{ needs.check-release.outputs.version }}" >> "$GITHUB_OUTPUT"
           fi
@@ -144,63 +145,41 @@ jobs:
           find dist -name '*.map' -delete
           echo "remaining .map files: $(find dist -name '*.map' | wc -l | tr -d ' ')"
 
-      - name: Assemble the Vercel Build Output
+      - name: Add the cache headers
+        # Kept out of public/ so they do not also ship inside the native apps.
+        run: cp cloudflare/_headers dist/_headers
+
+      # Fork pull requests never see the secrets, and the token may not be set
+      # yet: previews are skipped then, while production fails loudly below.
+      - name: Upload a preview
+        if: steps.target.outputs.prod == 'false' && env.CLOUDFLARE_API_TOKEN != ''
         run: |
-          mkdir -p ../.vercel/output/static
-          cp -R dist/. ../.vercel/output/static/
-          # The "//" keys in vercel-output-config.json are documentation for
-          # humans, and Vercel's Build Output schema rejects unknown properties:
-          # with them present the upload succeeds and the deployment then fails
-          # at "Deploying outputs..." with no message at all. Strip them here so
-          # the committed file can stay annotated.
-          node -e "
-            const fs = require('fs');
-            const strip = (v) => Array.isArray(v) ? v.map(strip)
-              : (v && typeof v === 'object'
-                ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== '//').map(([k, x]) => [k, strip(x)]))
-                : v);
-            const cfg = strip(JSON.parse(fs.readFileSync('vercel-output-config.json', 'utf8')));
-            fs.writeFileSync('../.vercel/output/config.json', JSON.stringify(cfg));
-          "
+          npx --yes wrangler@4.176.2 versions upload \
+            --tag "pr-${{ github.event.pull_request.number }}" | tee deploy.txt
+          grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.txt | head -1 >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Deploy
-        working-directory: .
+        if: steps.target.outputs.prod == 'true'
         env:
-          # Only used to verify the deploy landed — `--prod` still publishes to
-          # whatever production domains the project carries, so this is not the
-          # deploy target and a stale value cannot misroute anything.
+          # Only used to verify the deploy landed. The domain is attached to the
+          # Worker in the dashboard, so a stale value cannot misroute anything.
           PRODUCTION_URL: https://watchlondonmove.maybeitssoftware.co.uk
         run: |
-          npx --yes vercel@latest deploy --prebuilt ${{ steps.target.outputs.prod }} \
-            --token="${{ secrets.VERCEL_TOKEN }}" \
-            --yes | tee deploy-url.txt
-
-          URL="$(grep -oE 'https://[a-z0-9.-]+\.vercel\.app' deploy-url.txt | tail -1 || true)"
-          if [ -z "$URL" ]; then
-            echo "::error::Could not find a deployment URL in the vercel output"
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set"
             exit 1
           fi
-          echo "Deployed: $URL" >> "$GITHUB_STEP_SUMMARY"
+          npx --yes wrangler@4.176.2 deploy --message "${{ steps.target.outputs.release }}"
 
-          # No `vercel inspect` poll here. It was tried and removed: the token
-          # authenticates for `deploy` but not for `inspect`, which answers
-          # "Error: User not found." every time, so twenty attempts bought five
-          # minutes of wall clock and no information. The build-id check below is
-          # a better verdict anyway — it establishes that the bytes just built are
-          # the bytes being served, rather than trusting a reported status.
-          # The actual verdict for a production deploy: is the build we just made
-          # the one being served? sw.js carries a BUILD_ID hashed from the emitted
-          # asset list, so this compares bytes rather than trusting a status line.
-          # Deployment URLs cannot be used for this — they sit behind Vercel's SSO
-          # and answer 302 whether the deployment succeeded or failed.
-          if [ -n "${{ steps.target.outputs.prod }}" ]; then
-            BUILT="$(sed -n 's/.*BUILD_ID = "\([a-f0-9]*\)".*/\1/p' frontend/dist/sw.js | head -1)"
-            for i in $(seq 1 20); do
-              LIVE="$(curl -sf --max-time 20 "$PRODUCTION_URL/sw.js" 2>/dev/null \
-                | sed -n 's/.*BUILD_ID = "\([a-f0-9]*\)".*/\1/p' | head -1)"
-              [ "$LIVE" = "$BUILT" ] && { echo "production serving build $BUILT"; exit 0; }
-              sleep 15
-            done
-            echo "::error::$PRODUCTION_URL is serving build '${LIVE:-none}', expected '$BUILT'"
-            exit 1
-          fi
+          # The actual verdict: is the build we just made the one being served?
+          # sw.js carries a BUILD_ID hashed from the emitted asset list, so this
+          # compares bytes rather than trusting a status line.
+          BUILT="$(sed -n 's/.*BUILD_ID = "\([a-f0-9]*\)".*/\1/p' dist/sw.js | head -1)"
+          for i in $(seq 1 20); do
+            LIVE="$(curl -sf --max-time 20 "$PRODUCTION_URL/sw.js" 2>/dev/null \
+              | sed -n 's/.*BUILD_ID = "\([a-f0-9]*\)".*/\1/p' | head -1)"
+            [ "$LIVE" = "$BUILT" ] && { echo "production serving build $BUILT"; exit 0; }
+            sleep 15
+          done
+          echo "::error::$PRODUCTION_URL is serving build '${LIVE:-none}', expected '$BUILT'"
+          exit 1
