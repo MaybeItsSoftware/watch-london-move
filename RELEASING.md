@@ -56,45 +56,27 @@ gh secret set MATCH_GIT_SSH_KEY < key    # match-certs read-only deploy key
 `.p8` is base64 of the *full* PEM including armor; parse `.env` splitting on
 the first `=` only.
 
-## Web deployment (Vercel)
+## Web deployment (Cloudflare)
 
-`.github/workflows/web.yml` deploys the frontend. A pull request gets a preview
-deployment; production rides the same release gate as the store builds, so web
-and native never diverge on the wire protocol they share with the backend.
+`.github/workflows/web.yml` deploys the frontend to Cloudflare Workers static
+hosting. Production rides the same release gate as the store builds, so web and
+native never diverge on the wire protocol they share with the backend. A pull
+request gets a preview when the Cloudflare token is available to it.
 
-The build is done with `npm run build` rather than `vercel build`, because the
-Sentry release name is not knowable until the tag exists and the source maps have
-to be uploaded and then deleted before anything is published. The output is
-assembled into Vercel's Build Output API format from
-`frontend/vercel-output-config.json`, which is where the caching and SPA routing
-rules live.
+CI builds with `npm run build` and uploads the result, because the Sentry
+release name is not known until the tag exists and the source maps have to be
+uploaded and then deleted before anything is published. Routing lives in
+`frontend/wrangler.jsonc`, cache headers in `frontend/cloudflare/_headers`.
 
 Setup, once:
 
-```sh
-cd frontend
-npx vercel link            # "Set up new project" — decline the Git connection
-cat .vercel/project.json   # orgId + projectId → the GitHub secrets below
-```
-
-- **Create the project without Git integration**, as above. This is not optional
-  housekeeping: a Vercel Hobby account cannot connect a repository owned by a
-  GitHub *organisation*, and this repo lives under `MaybeItsSoftware`. Because CI
-  uploads a finished build rather than letting Vercel clone and build, Vercel
-  never sees the repository and the restriction never applies — but importing
-  from Git in the dashboard would walk straight into it and look like a billing
-  problem rather than a setup one.
-- Git integration would not work here anyway: the build needs
-  `VITE_SENTRY_RELEASE` from the git tag, and the source maps must be uploaded to
-  Sentry and then deleted before anything is published. Vercel's builder can do
-  neither.
-- Add **watchlondonmove.maybeitssoftware.co.uk** to the project. `--prod` deploys
-  to whatever production domains the project carries, so the workflow never needs
-  to know the hostname. DNS for `maybeitssoftware.co.uk` is at Spaceship, not
-  Vercel, so the CNAME has to be added there by hand.
-- No Root Directory or build command — CI ships prebuilt output.
-- Preview comments on pull requests are a Git-integration feature and will not
-  appear. `web.yml` deploys previews itself and writes the URL to the job summary.
+1. Create an API token from the "Edit Cloudflare Workers" template and add
+   the two secrets below.
+2. Run the Web workflow by hand on `master`. The first run creates the Worker.
+   Its final check fails until the domain points at it; that is expected.
+3. In the Worker's Settings, Domains & Routes, add
+   **watchlondonmove.maybeitssoftware.co.uk** as a custom domain. Delete the
+   old `watchlondonmove` CNAME first; leave `api.watchlondonmove` alone.
 
 ## Secrets
 
@@ -102,9 +84,8 @@ Beyond the signing material above:
 
 | Secret | Used by | Notes |
 |---|---|---|
-| `VERCEL_TOKEN` | web.yml | Account or team token. |
-| `VERCEL_ORG_ID` | web.yml | From `.vercel/project.json` after `vercel link`, or the dashboard. |
-| `VERCEL_PROJECT_ID` | web.yml | Same. |
+| `CLOUDFLARE_API_TOKEN` | web.yml | "Edit Cloudflare Workers" template. |
+| `CLOUDFLARE_ACCOUNT_ID` | web.yml | From the Cloudflare dashboard. |
 | `SENTRY_DSN` | web.yml, deploy.yml | Inlined into the bundle. Unset ⇒ no SDK in the build at all. |
 | `SENTRY_AUTH_TOKEN` | web.yml | Source-map upload only. Unset ⇒ upload skipped, pipeline still succeeds. |
 | `SENTRY_ORG`, `SENTRY_PROJECT` | web.yml | Ditto. |

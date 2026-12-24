@@ -29,7 +29,7 @@ BUILD_NUMBER = ENV.fetch("BUILD_NUMBER") { raise "BUILD_NUMBER env var is requir
 #
 # The .map delete is load-bearing. vite.config.ts builds with sourcemap:'hidden'
 # so Sentry can symbolicate minified stack traces, and web.yml uploads the maps
-# and then strips them before publishing to Vercel. `cap sync` copies dist/
+# and then strips them before publishing the web build. `cap sync` copies dist/
 # wholesale into the native project, so without the same strip here every store
 # build would ship the maps inside the app — inflating the download and handing
 # the original TypeScript to anyone who unzips the IPA or AAB.

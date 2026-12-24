@@ -1,0 +1,12 @@
+# Copied into dist/ by .github/workflows/web.yml.
+# Everything not listed gets Cloudflare's default: max-age=0, must-revalidate.
+# That covers sw.js and index.html, where a stale copy would pin a broken deploy.
+
+# Content-hashed by Vite, so the name changes whenever the bytes do.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Route geometry and the stop index: ~5 MB, not content-hashed, changed by TfL
+# a few times a year. Same policy the backend serves /routes under.
+/data/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

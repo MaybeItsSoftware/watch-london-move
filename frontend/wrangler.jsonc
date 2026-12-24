@@ -1,0 +1,13 @@
+{
+  // Static hosting on Cloudflare Workers. No Worker script: files in dist/ are
+  // served as they are, and anything not on disk gets the app shell.
+  // The custom domain is attached in the dashboard, not here, so a deploy can
+  // never move the live hostname on its own.
+  "$schema": "https://unpkg.com/wrangler@4.176.2/config-schema.json",
+  "name": "watch-london-move",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

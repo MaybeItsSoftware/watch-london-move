@@ -41,6 +41,9 @@
 /.vercel
 /frontend/.vercel
 
+# Wrangler (Cloudflare) local state
+.wrangler/
+
 
 .DS_Store
 
