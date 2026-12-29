@@ -1,17 +1,10 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FILTER_COLORS, FILTER_LABELS, FILTER_ORDER } from '../config';
-import type { BasemapMode } from '../config';
 import type { FilterKey, LineSummary } from '../types';
 import type { LineStatusInfo } from '../line-status';
 import type { StopRecord } from '../stop-index';
 import { VIRTUALIZE_ABOVE_ROWS, rowWindow } from '../window-rows';
 import { StopMarker } from './StopMarker';
-
-const BASEMAP_MODES: { key: BasemapMode; label: string }[] = [
-  { key: 'auto', label: 'Auto' },
-  { key: 'day', label: 'Day' },
-  { key: 'night', label: 'Night' },
-];
 
 type SidebarProps = {
   open: boolean;
@@ -29,8 +22,6 @@ type SidebarProps = {
   onClearLines: () => void;
   showRoutes: boolean;
   onToggleRoutes: () => void;
-  basemapMode: BasemapMode;
-  onBasemapModeChange: (mode: BasemapMode) => void;
   favoriteLines: string[];
   onToggleFavoriteLine: (id: string) => void;
   matchingStops: StopRecord[];
@@ -127,8 +118,6 @@ export const Sidebar = memo(function Sidebar({
   onClearLines,
   showRoutes,
   onToggleRoutes,
-  basemapMode,
-  onBasemapModeChange,
   favoriteLines,
   onToggleFavoriteLine,
   matchingStops,
@@ -325,18 +314,6 @@ export const Sidebar = memo(function Sidebar({
         >
           routes
         </button>
-        <div className="segmented" role="group" aria-label="Basemap">
-          {BASEMAP_MODES.map((mode) => (
-            <button
-              key={mode.key}
-              className={`segment${basemapMode === mode.key ? ' active' : ''}`}
-              onClick={() => onBasemapModeChange(mode.key)}
-              aria-pressed={basemapMode === mode.key}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
         {selectedLines.length > 0 ? (
           <button className="link-button" onClick={onClearLines}>
             clear {selectedLines.length} selected

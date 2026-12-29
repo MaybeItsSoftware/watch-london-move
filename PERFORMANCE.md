@@ -461,8 +461,8 @@ custom layers into the style, and custom layers do not survive serialisation
 into a `StyleSpecification`. Making this work means restructuring the overlay
 teardown around a diffed swap, which cannot be verified without a browser.
 
-Against that: the swap is already guarded by a URL comparison, so it fires at
-dusk, at dawn, and when the user presses Day/Night. It is not on any hot path.
+Against that: the swap is already guarded by a URL comparison, so it fires
+only when the user picks another map style in Settings. It is not on any hot path.
 Low frequency, high blast radius if it breaks, untestable from a terminal — so
 it stays here, with the hazard written down, until someone can watch it happen.
 

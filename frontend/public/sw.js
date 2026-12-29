@@ -23,7 +23,7 @@ const HASHED_ASSETS = ['__WLM_HASHED_ASSETS__'];
 /** `VITE_BACKEND_URL`, so the live feed's origin is matched exactly rather than
  *  guessed from a pathname that any origin could also serve. */
 const BACKEND_BASE = '__WLM_BACKEND_BASE__';
-/** Origin of the basemap tile server, from `VITE_MAP_STYLE`. A self-hosted
+/** Origin of the basemap tile server, from `VITE_MAP_STYLES_URL`. A self-hosted
  *  server with different path shapes simply matches nothing below and is passed
  *  straight through, which is the safe direction to fail in. */
 const BASEMAP_ORIGIN = '__WLM_BASEMAP_ORIGIN__';

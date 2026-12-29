@@ -56,9 +56,9 @@ current apps.
   carries including the current one (default 3, clamped 1..5); 1 restores
   the old single-stop behaviour and always sends an empty schedule.
 - [`frontend/`](frontend/) — React 19 + TypeScript + Vite. MapLibre GL
-  basemap that follows London's daylight, deck.gl layers over it,
-  client-side interpolation between server ticks, and viewport-driven
-  tile subscriptions. Also ships as an iOS/Android app via Capacitor —
+  basemap (OpenFreeMap; Liberty by default, with Bright, Positron, Dark
+  and Fiord in Settings), deck.gl layers over it, client-side interpolation
+  between server ticks, and viewport-driven tile subscriptions. Also ships as an iOS/Android app via Capacitor —
   see [`frontend/MOBILE.md`](frontend/MOBILE.md).
 
   The vehicle layer has three bands. Below zoom 13.5 the whole fleet is
@@ -158,7 +158,8 @@ the delta and prune behaviour of the state store, the rate limiter, station
 name canonicalisation, and the stop-arrivals and line-status proxy (caching,
 input validation, and failure statuses, against a stubbed TfL).
 
-The frontend suite covers the URL-state codec, the preferences store,
+The frontend suite covers the URL-state codec, the preferences store, the
+settings panel,
 geolocation, the layer and row-windowing helpers, the stop index and stop
 layer, line-status severity mapping, and the stop arrivals panel.
 

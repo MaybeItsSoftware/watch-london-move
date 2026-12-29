@@ -1,4 +1,3 @@
-import type { DaylightPhase } from './daylight';
 import type { FilterKey } from './types';
 
 export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:4010';
@@ -41,31 +40,28 @@ export const FOLLOW_ZOOM = 16;
 // renders as flat blue over London. OpenFreeMap is keyless and serves real
 // OpenMapTiles vector data at street zooms.
 //
-// The basemap follows London's daylight: `bright` in the day for parks, water
-// and built-up areas that give the city some shape under the vehicles, `liberty`
-// through dusk for a warmer and quieter version of the same, and `dark` at
-// night, where the line colours carry the whole image. VITE_MAP_STYLE still
-// overrides all three, which is what the mobile builds and any self-hosted tile
-// server use.
-const OPENFREEMAP = 'https://tiles.openfreemap.org/styles';
-const STYLE_OVERRIDE = import.meta.env.VITE_MAP_STYLE;
+// The user picks one of these in Settings. `dark` marks the two whose ground is
+// dark, which decides the contrast colours the vehicle dots, route lines and
+// stop markers need to stay visible over it.
+//
+// VITE_MAP_STYLES_URL points the same five names at a self-hosted tile server.
+const STYLES_URL =
+  import.meta.env.VITE_MAP_STYLES_URL || 'https://tiles.openfreemap.org/styles';
 
-export const MAP_STYLES: Record<DaylightPhase, string> = {
-  day: STYLE_OVERRIDE || `${OPENFREEMAP}/bright`,
-  dusk: STYLE_OVERRIDE || `${OPENFREEMAP}/liberty`,
-  night: STYLE_OVERRIDE || `${OPENFREEMAP}/dark`,
-};
+export const MAP_STYLES = {
+  liberty: { label: 'Liberty', url: `${STYLES_URL}/liberty`, dark: false },
+  bright: { label: 'Bright', url: `${STYLES_URL}/bright`, dark: false },
+  positron: { label: 'Positron', url: `${STYLES_URL}/positron`, dark: false },
+  dark: { label: 'Dark', url: `${STYLES_URL}/dark`, dark: true },
+  fiord: { label: 'Fiord', url: `${STYLES_URL}/fiord`, dark: true },
+} as const;
 
-/** The user's basemap choice: follow the sun, or pin it. */
-export type BasemapMode = 'auto' | 'day' | 'night';
+export type MapStyleKey = keyof typeof MAP_STYLES;
 
-export function styleForMode(mode: BasemapMode, phase: DaylightPhase): DaylightPhase {
-  return mode === 'auto' ? phase : mode;
-}
+export const DEFAULT_MAP_STYLE: MapStyleKey = 'liberty';
 
-/** Whether a phase's basemap is light, which drives the contrast colours the
- *  route casing and vehicle dots need to stay visible over it. */
-export const isLightBasemap = (phase: DaylightPhase) => phase !== 'night';
+export const isMapStyleKey = (value: unknown): value is MapStyleKey =>
+  typeof value === 'string' && Object.hasOwn(MAP_STYLES, value);
 
 // The official TfL line colours. Correct wherever a colour is drawn *on* a
 // background — sidebar swatches, route polylines. Not correct as a vehicle
@@ -92,6 +88,12 @@ export const MODE_COLORS: Record<string, [number, number, number]> = {
   piccadilly: [0, 25, 168],
   victoria: [0, 152, 216],
   'waterloo-city': [147, 206, 186],
+};
+
+/** Route-line stand-ins for the brand colours that vanish into a dark basemap. */
+export const DARK_BASEMAP_ROUTE_COLORS: Record<string, string> = {
+  northern: '#b4b8bf',
+  piccadilly: '#5c7cfa',
 };
 
 export const MODE_CATEGORIES: Record<FilterKey, string[]> = {

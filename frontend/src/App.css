@@ -58,13 +58,12 @@ textarea {
   position: relative;
 }
 
-/* The panels stay dark in every phase — they are chrome, not map — but a
+/* The panels stay dark over every map style — they are chrome, not map — but a
    translucent dark panel over a bright basemap picks up whatever is behind it
    and loses contrast against small dim text. Over a light map they go nearly
-   opaque; over the night map the translucency is what keeps them from reading
+   opaque; over a dark one the translucency is what keeps them from reading
    as cut-out holes. */
-.app-shell[data-basemap='day'],
-.app-shell[data-basemap='dusk'] {
+.app-shell[data-basemap='light'] {
   --panel: rgba(11, 15, 26, 0.93);
   --panel-hover: rgba(30, 39, 61, 0.97);
   --panel-border: rgba(148, 163, 184, 0.3);
@@ -175,41 +174,6 @@ textarea {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-/* Segmented control (basemap: Auto / Day / Night) */
-.segmented {
-  display: inline-flex;
-  border-radius: 999px;
-  border: 1px solid var(--panel-border);
-  background: rgba(8, 12, 22, 0.55);
-  overflow: hidden;
-}
-
-.segment {
-  padding: 5px 10px;
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.segment + .segment {
-  border-left: 1px solid var(--panel-border);
-}
-
-.segment:hover {
-  background: var(--panel-hover);
-}
-
-.segment.active {
-  color: var(--bg);
-  background: var(--accent);
 }
 
 .link-button {
@@ -1003,6 +967,13 @@ button.stop-arrival-row:focus-visible {
   }
 }
 
+/* The attribution text otherwise inherits the app's light ink and vanishes into
+   the light map styles. One solid plate reads the same over all five. */
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f2937;
+}
+
 /* Zen mode: hide all chrome panels so the live map shines unobstructed */
 .zen-mode .sidebar,
 .zen-mode .sidebar-reopen,
@@ -1010,7 +981,8 @@ button.stop-arrival-row:focus-visible {
 .zen-mode .map-controls,
 .zen-mode .info-panel,
 .zen-mode .stop-panel,
-.zen-mode .legend {
+.zen-mode .legend,
+.zen-mode .settings {
   display: none !important;
 }
 
@@ -1035,8 +1007,7 @@ button.stop-arrival-row:focus-visible {
   }
 
   .legend-pill,
-  .pill-button,
-  .segment {
+  .pill-button {
     min-height: 36px;
     padding-left: 12px;
     padding-right: 12px;
@@ -1082,8 +1053,7 @@ button.stop-arrival-row:focus-visible {
      a mid-range phone. Opaque backgrounds get the same legibility for free. */
   .panel,
   .legend-pill,
-  .pill-button,
-  .segmented {
+  .pill-button {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: #121826;
@@ -1210,7 +1180,7 @@ button.stop-arrival-row:focus-visible {
 .pill-button:focus-visible,
 .line-row:focus-visible,
 .icon-button:focus-visible,
-.segment:focus-visible,
+.settings select:focus-visible,
 .link-button:focus-visible,
 .map-control:focus-visible,
 .sidebar-reopen:focus-visible {
@@ -1337,13 +1307,61 @@ button.stop-arrival-row:focus-visible {
     right: var(--edge-right);
     left: var(--edge-left);
     top: auto;
-    bottom: var(--edge-bottom);
+    bottom: calc(var(--edge-bottom) + 52px);
     width: auto;
     max-height: 60vh;
   }
 
   .map-controls {
     bottom: calc(var(--edge-bottom) + 96px);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Settings
+   --------------------------------------------------------------------------- */
+.settings {
+  position: absolute;
+  right: var(--edge-right);
+  top: var(--edge-top);
+  width: min(300px, calc(100vw - 24px));
+  padding: 14px;
+  z-index: 30;
+  font-size: 0.8rem;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings select {
+  min-width: 140px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: #121826;
+  color: var(--text);
+  font: inherit;
+}
+
+/* 16px for the same iOS zoom-on-focus reason as the search box. */
+@media (pointer: coarse) {
+  .settings select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .settings {
+    left: var(--edge-left);
+    top: auto;
+    bottom: calc(var(--edge-bottom) + 52px);
+    width: auto;
   }
 }
 

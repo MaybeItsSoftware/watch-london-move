@@ -19,6 +19,7 @@ describe('prefs', () => {
       showRoutes: false,
       legendDismissed: true,
       favoriteLines: ['73', 'victoria'],
+      mapStyle: 'fiord' as const,
     };
     savePrefs(prefs);
     expect(loadPrefs()).toEqual(prefs);
@@ -47,6 +48,16 @@ describe('prefs', () => {
     const prefs = loadPrefs();
     expect(prefs.legendDismissed).toBe(true);
     expect(prefs.showRoutes).toBe(DEFAULT_PREFS.showRoutes);
+  });
+
+  it('defaults to the Liberty map style', () => {
+    expect(loadPrefs().mapStyle).toBe('liberty');
+  });
+
+  // A name from a future or past build must not reach setStyle.
+  it.each(['sepia', 'toString', 7])('ignores an unknown map style (%s)', (mapStyle) => {
+    window.localStorage.setItem(KEY, JSON.stringify({ mapStyle }));
+    expect(loadPrefs().mapStyle).toBe('liberty');
   });
 
   // Safari private mode and a WebView with site data disabled both throw here.
