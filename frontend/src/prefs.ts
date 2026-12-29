@@ -12,6 +12,9 @@
  * value is whatever an older build happened to write.
  */
 
+import { DEFAULT_MAP_STYLE, isMapStyleKey } from './config';
+import type { MapStyleKey } from './config';
+
 const KEY = 'wlm.prefs.v1';
 
 export type Prefs = {
@@ -19,6 +22,7 @@ export type Prefs = {
   showRoutes: boolean;
   legendDismissed: boolean;
   favoriteLines: string[];
+  mapStyle: MapStyleKey;
 };
 
 export const DEFAULT_PREFS: Prefs = {
@@ -28,6 +32,7 @@ export const DEFAULT_PREFS: Prefs = {
   showRoutes: true,
   legendDismissed: false,
   favoriteLines: [],
+  mapStyle: DEFAULT_MAP_STYLE,
 };
 
 const asBoolean = (value: unknown, fallback: boolean): boolean =>
@@ -52,6 +57,7 @@ export function loadPrefs(): Prefs {
       favoriteLines: Array.isArray(record.favoriteLines)
         ? record.favoriteLines.filter((x): x is string => typeof x === 'string')
         : DEFAULT_PREFS.favoriteLines,
+      mapStyle: isMapStyleKey(record.mapStyle) ? record.mapStyle : DEFAULT_PREFS.mapStyle,
     };
   } catch {
     return DEFAULT_PREFS;

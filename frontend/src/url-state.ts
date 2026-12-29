@@ -1,11 +1,10 @@
 import { FILTER_ORDER } from './config';
-import type { BasemapMode } from './config';
 import type { FilterKey } from './types';
 
 /**
  * The app's state, in the address bar.
  *
- * Nothing used to survive a reload: the camera, the filters, the basemap choice
+ * Nothing used to survive a reload: the camera, the filters
  * and the selection were all discarded and the intro fly-in replayed, and there
  * was no way to send anyone a link to a vehicle or a place. For a live map of a
  * city that is the difference between a toy and something you can point at.
@@ -36,7 +35,6 @@ export type UrlState = {
   selectedLines: string[];
   /** Null means "the default, everything on" — absent from the URL. */
   filters: Record<FilterKey, boolean> | null;
-  basemap: BasemapMode | null;
 };
 
 export const EMPTY_URL_STATE: UrlState = {
@@ -44,16 +42,12 @@ export const EMPTY_URL_STATE: UrlState = {
   selectedId: null,
   selectedLines: [],
   filters: null,
-  basemap: null,
 };
 
 const CAMERA_PARAM = 'at';
 const SELECTED_PARAM = 'v';
 const LINES_PARAM = 'lines';
 const MODES_PARAM = 'modes';
-const BASEMAP_PARAM = 'map';
-
-const BASEMAP_MODES = ['auto', 'day', 'night'] as const;
 
 /** ~1.1m, the same precision the vehicle feed is rounded to on the wire. */
 const COORD_DP = 5;
@@ -118,10 +112,6 @@ function decodeFilters(raw: string | null): Record<FilterKey, boolean> | null {
   return filters;
 }
 
-function decodeBasemap(raw: string | null): BasemapMode | null {
-  return BASEMAP_MODES.includes(raw as BasemapMode) ? (raw as BasemapMode) : null;
-}
-
 export function parseUrlState(search: string): UrlState {
   let params: URLSearchParams;
   try {
@@ -134,7 +124,6 @@ export function parseUrlState(search: string): UrlState {
     selectedId: params.get(SELECTED_PARAM) || null,
     selectedLines: (params.get(LINES_PARAM) || '').split(',').filter(Boolean),
     filters: decodeFilters(params.get(MODES_PARAM)),
-    basemap: decodeBasemap(params.get(BASEMAP_PARAM)),
   };
 }
 
@@ -160,7 +149,6 @@ export function buildUrlSearch(state: UrlState, base: string): string {
     MODES_PARAM,
     allModesOn ? null : FILTER_ORDER.filter((key) => state.filters?.[key]).join(','),
   );
-  set(BASEMAP_PARAM, state.basemap && state.basemap !== 'auto' ? state.basemap : null);
 
   // Commas back to literal commas. `URLSearchParams` percent-encodes them, but
   // they are sub-delims under RFC 3986 and perfectly legal unencoded in a query

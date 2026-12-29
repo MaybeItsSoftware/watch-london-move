@@ -6,7 +6,6 @@ const base: UrlState = {
   selectedId: null,
   selectedLines: [],
   filters: null,
-  basemap: null,
 };
 
 const allModes = {
@@ -82,9 +81,10 @@ describe('parseUrlState', () => {
     expect(parseUrlState('?modes=monorail').filters).toBeNull();
   });
 
-  it('rejects an unknown basemap', () => {
-    expect(parseUrlState('?map=sepia').basemap).toBeNull();
-    expect(parseUrlState('?map=night').basemap).toBe('night');
+  // Older links carried the basemap choice. The style is a preference now, so
+  // the parameter is ignored rather than allowed to override the recipient's.
+  it('ignores the retired basemap parameter', () => {
+    expect(parseUrlState('?map=night')).toEqual(base);
   });
 
   it('survives a URL with nothing in it', () => {
@@ -95,7 +95,7 @@ describe('parseUrlState', () => {
 describe('buildUrlSearch', () => {
   it('omits everything that is at its default', () => {
     expect(buildUrlSearch(base, '')).toBe('');
-    expect(buildUrlSearch({ ...base, filters: allModes, basemap: 'auto' }, '')).toBe('');
+    expect(buildUrlSearch({ ...base, filters: allModes }, '')).toBe('');
   });
 
   it('round-trips a full state', () => {
@@ -104,7 +104,6 @@ describe('buildUrlSearch', () => {
       selectedId: 'bus/1234',
       selectedLines: ['24'],
       filters: { ...allModes, tube: false },
-      basemap: 'night',
     };
     expect(parseUrlState(buildUrlSearch(state, ''))).toEqual(state);
   });

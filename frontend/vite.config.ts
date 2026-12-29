@@ -46,7 +46,7 @@ function swManifest(env: Record<string, string>): Plugin {
       // identical rebuild reuses the same caches rather than re-downloading.
       const buildId = createHash('sha256').update(hashed.join('\n')).digest('hex').slice(0, 12)
       const basemapOrigin = new URL(
-        env.VITE_MAP_STYLE || 'https://tiles.openfreemap.org',
+        env.VITE_MAP_STYLES_URL || 'https://tiles.openfreemap.org',
       ).origin
 
       const replacements: [string, string][] = [
@@ -77,7 +77,7 @@ function swManifest(env: Record<string, string>): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
-  // '' prefix: the SW needs VITE_MAP_STYLE and VITE_BACKEND_URL as build inputs,
+  // '' prefix: the SW needs VITE_MAP_STYLES_URL and VITE_BACKEND_URL as build inputs,
   // not as client-side `import.meta.env` reads.
   const env = loadEnv(mode, process.cwd(), '')
 

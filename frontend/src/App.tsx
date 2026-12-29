@@ -8,6 +8,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import './App.css';
 import {
   BUS_RED,
+  DARK_BASEMAP_ROUTE_COLORS,
   DETAIL_REFRESH_MS,
   FILTER_LABELS,
   FILTER_ORDER,
@@ -19,15 +20,11 @@ import {
   VIEWPORT_DEBOUNCE_MS,
   VIEWPORT_PADDING_RATIO,
   filterKeyForType,
-  isLightBasemap,
   lineSwatchHex,
   modeColorHex,
   routeLineId,
-  styleForMode,
 } from './config';
-import type { BasemapMode } from './config';
-import { DAYLIGHT_POLL_MS, daylightPhase } from './daylight';
-import type { DaylightPhase } from './daylight';
+import type { MapStyleKey } from './config';
 import { currentPosition } from './geolocate';
 import { LOD_MIN_ZOOM, bucketFleet, buildVehicleLayers, vehicleLighting } from './layers';
 import type { FleetBuckets, ModelLayerBuilder } from './layers';
@@ -43,6 +40,7 @@ import { useVehicles } from './useVehicles';
 import type { FrameHandler } from './useVehicles';
 import { InfoPanel } from './components/InfoPanel';
 import { Legend } from './components/Legend';
+import { Settings } from './components/Settings';
 import { MapControls } from './components/MapControls';
 import { Sidebar } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
@@ -152,10 +150,10 @@ const ROUTE_LAYERS = ['routes-base', ...HIGHLIGHT_LAYERS, 'highlight-route'];
  */
 const BUS_ROUTE_LINE = '#b8746e';
 
-function routeColorExpression(highlighted: boolean): ExpressionSpecification {
+function routeColorExpression(highlighted: boolean, dark: boolean): ExpressionSpecification {
   const branches: string[] = [];
   for (const line of Object.keys(MODE_COLORS)) {
-    branches.push(line, modeColorHex(line));
+    branches.push(line, (dark && DARK_BASEMAP_ROUTE_COLORS[line]) || modeColorHex(line));
   }
   // Anything not in MODE_COLORS is a bus route number. A highlighted route is
   // the subject, so there it keeps the real red.
@@ -164,9 +162,9 @@ function routeColorExpression(highlighted: boolean): ExpressionSpecification {
 }
 
 /** A halo behind the highlighted route so a line colour stays legible over any
- *  basemap — which now includes both a bright one and a dark one. */
-function casingColor(phase: DaylightPhase): string {
-  return isLightBasemap(phase) ? '#0b0f1a' : '#e8edfa';
+ *  basemap, light or dark. */
+function casingColor(dark: boolean): string {
+  return dark ? '#e8edfa' : '#0b0f1a';
 }
 
 /** Direction chevrons for the highlighted route. Drawn to a canvas rather than
@@ -234,14 +232,30 @@ function removeAppStyle(map: maplibregl.Map) {
 }
 
 /**
+ * Liberty extrudes its buildings. Vehicles sit at ground level and share the
+ * depth buffer, so at street zoom a pitched camera hides them behind the blocks.
+ * The footprints stay, flat, past the zoom where the extrusion took over.
+ */
+function flattenBuildings(map: maplibregl.Map) {
+  const extrusions = map.getStyle().layers.filter((layer) => layer.type === 'fill-extrusion');
+  for (const layer of extrusions) {
+    map.setLayoutProperty(layer.id, 'visibility', 'none');
+  }
+  if (extrusions.length > 0 && map.getLayer('building')) {
+    map.setLayerZoomRange('building', map.getLayer('building')?.minzoom ?? 13, 24);
+  }
+}
+
+/**
  * Everything this app adds to the map style. Extracted from the `load` handler
- * because `setStyle` tears all of it down: swapping the basemap at dusk has to
+ * because `setStyle` tears all of it down: changing the map style has to
  * put the sources, layers, images and the deck overlay back.
  *
  * Idempotent — see `removeAppStyle`.
  */
-function installMapLayers(map: maplibregl.Map, phase: DaylightPhase, routes: FeatureCollection) {
+function installMapLayers(map: maplibregl.Map, dark: boolean, routes: FeatureCollection) {
   removeAppStyle(map);
+  flattenBuildings(map);
 
   if (!map.hasImage('route-arrow')) {
     const arrow = routeArrowImage();
@@ -257,7 +271,7 @@ function installMapLayers(map: maplibregl.Map, phase: DaylightPhase, routes: Fea
     source: 'routes',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: {
-      'line-color': routeColorExpression(false),
+      'line-color': routeColorExpression(false, dark),
       'line-width': ROUTE_WIDTH,
       'line-opacity': ROUTE_OPACITY,
     },
@@ -269,7 +283,7 @@ function installMapLayers(map: maplibregl.Map, phase: DaylightPhase, routes: Fea
     filter: NO_HIGHLIGHT_FILTER,
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: {
-      'line-color': casingColor(phase),
+      'line-color': casingColor(dark),
       'line-width': CASING_WIDTH,
       'line-opacity': 0.75,
       'line-blur': 0.5,
@@ -282,7 +296,7 @@ function installMapLayers(map: maplibregl.Map, phase: DaylightPhase, routes: Fea
     filter: NO_HIGHLIGHT_FILTER,
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: {
-      'line-color': routeColorExpression(true),
+      'line-color': routeColorExpression(true, dark),
       'line-width': HIGHLIGHT_WIDTH,
       'line-opacity': 0.95,
     },
@@ -315,10 +329,10 @@ function installMapLayers(map: maplibregl.Map, phase: DaylightPhase, routes: Fea
     minzoom: STOPS_MIN_ZOOM,
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 2.5, 18, 5],
-      'circle-color': isLightBasemap(phase) ? '#0b0f1a' : '#e8edfa',
+      'circle-color': dark ? '#e8edfa' : '#0b0f1a',
       'circle-opacity': 0.55,
       'circle-stroke-width': 1,
-      'circle-stroke-color': isLightBasemap(phase) ? '#ffffff' : '#0b0f1a',
+      'circle-stroke-color': dark ? '#0b0f1a' : '#ffffff',
       'circle-stroke-opacity': 0.7,
     },
   });
@@ -380,8 +394,8 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(INITIAL_URL_STATE.selectedId);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [following, setFollowing] = useState(false);
-  const [basemapMode, setBasemapMode] = useState<BasemapMode>(INITIAL_URL_STATE.basemap ?? 'auto');
-  const [sunPhase, setSunPhase] = useState<DaylightPhase>(() => daylightPhase());
+  const [mapStyle, setMapStyle] = useState<MapStyleKey>(INITIAL_PREFS.mapStyle);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   // Open on a desktop, where it sits beside the map; closed on a phone, where
   // it is a sheet covering half of it and the map is the point.
   const [sidebarOpen, setSidebarOpen] = useState(INITIAL_PREFS.sidebarOpen ?? !IS_NARROW);
@@ -411,9 +425,9 @@ function App() {
   // geometry are fetched then, and never unloaded after.
   const [needModels, setNeedModels] = useState(INITIAL_ZOOM >= LOD_MIN_ZOOM);
 
-  const phase = styleForMode(basemapMode, sunPhase);
-  const phaseRef = useRef(phase);
-  phaseRef.current = phase;
+  const darkBasemap = MAP_STYLES[mapStyle].dark;
+  const mapStyleRef = useRef(mapStyle);
+  mapStyleRef.current = mapStyle;
 
   const [favoriteLines, setFavoriteLines] = useState<string[]>(
     () => INITIAL_PREFS.favoriteLines ?? [],
@@ -435,8 +449,6 @@ function App() {
   selectedLinesRef.current = selectedLines;
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
-  const basemapModeRef = useRef(basemapMode);
-  basemapModeRef.current = basemapMode;
 
   // The highlight effect below reacts to selectedId, so clearing it is enough.
   const clearSelection = useCallback(() => {
@@ -583,10 +595,10 @@ function App() {
     // does.
     const linked = INITIAL_URL_STATE.camera;
 
-    styleUrlRef.current = MAP_STYLES[phaseRef.current];
+    styleUrlRef.current = MAP_STYLES[mapStyleRef.current].url;
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
-      style: MAP_STYLES[phaseRef.current],
+      style: MAP_STYLES[mapStyleRef.current].url,
       center: linked ? [linked.lon, linked.lat] : [-0.1276, 51.5072],
       zoom: linked ? linked.zoom : reduceMotion ? INITIAL_ZOOM : INITIAL_ZOOM - 2.2,
       bearing: linked ? linked.bearing : 0,
@@ -595,7 +607,7 @@ function App() {
       // in MapLibre's attribution control rather than our own chrome so it sits
       // beside the basemap's OpenStreetMap credit — where anyone looking for
       // provenance already knows to look — and so it survives the setStyle that
-      // every dusk, dawn and manual Day/Night toggle performs.
+      // every change of map style performs.
       attributionControl: {
         customAttribution:
           'Vehicle data <a href="https://tfl.gov.uk/info-for/open-data-users/" target="_blank" rel="noopener noreferrer">Powered by TfL</a>',
@@ -745,7 +757,8 @@ function App() {
     // Route polylines are installed before the deck overlay is created so
     // vehicles always draw on top of them.
     const install = () => {
-      installMapLayers(map, phaseRef.current, routeCollectionRef.current);
+      const { dark } = MAP_STYLES[mapStyleRef.current];
+      installMapLayers(map, dark, routeCollectionRef.current);
 
       // A fingertip is nowhere near pixel-accurate, and the target is a small
       // moving vehicle, so picking gets a radius rather than the default 0.
@@ -813,15 +826,15 @@ function App() {
     };
   }, []);
 
-  // Swap the basemap when the daylight phase or the user's override changes.
-  // Deliberately not part of the setup effect: rebuilding the map would drop
-  // the camera, the selection and the socket's viewport subscription.
+  // Swap the basemap when the user picks another style. Deliberately not part of
+  // the setup effect: rebuilding the map would drop the camera, the selection
+  // and the socket's viewport subscription.
   useEffect(() => {
     const map = mapRef.current;
     if (!mapReady || !map) {
       return;
     }
-    const next = MAP_STYLES[phase];
+    const next = MAP_STYLES[mapStyle].url;
     // MapLibre normalises the style it holds into a spec object, so comparing
     // against the URL it was given means tracking that ourselves.
     if (styleUrlRef.current === next) {
@@ -829,19 +842,7 @@ function App() {
     }
     styleUrlRef.current = next;
     map.setStyle(next, { diff: false });
-  }, [mapReady, phase]);
-
-  // Re-check the sun on a timer and on resume: a phone backgrounded at dusk
-  // comes back at night, and the timer will not have fired while it slept.
-  useEffect(() => {
-    if (!appActive) {
-      return;
-    }
-    const check = () => setSunPhase(daylightPhase());
-    check();
-    const timer = window.setInterval(check, DAYLIGHT_POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [appActive]);
+  }, [mapReady, mapStyle]);
 
   // Route geometry, from the build where there is a bundled copy and from the
   // backend otherwise — see static-data.ts for the resolution order and the
@@ -1040,7 +1041,7 @@ function App() {
       );
     }
     if (map.getLayer('routes-casing')) {
-      map.setPaintProperty('routes-casing', 'line-color', casingColor(phase));
+      map.setPaintProperty('routes-casing', 'line-color', casingColor(darkBasemap));
     }
 
     if (vehicle) {
@@ -1079,7 +1080,7 @@ function App() {
     routesLoaded,
     selectedId,
     selectedLines,
-    phase,
+    darkBasemap,
     styleEpoch,
     api,
     lastPayloadAt,
@@ -1092,9 +1093,9 @@ function App() {
 
   // Preferences: how the user likes the app, kept out of the shareable link.
   useEffect(() => {
-    const prefs: Prefs = { sidebarOpen, showRoutes, legendDismissed, favoriteLines };
+    const prefs: Prefs = { sidebarOpen, showRoutes, legendDismissed, favoriteLines, mapStyle };
     savePrefs(prefs);
-  }, [sidebarOpen, showRoutes, legendDismissed, favoriteLines]);
+  }, [sidebarOpen, showRoutes, legendDismissed, favoriteLines, mapStyle]);
 
   /**
    * The state as it should appear in the address bar. The camera is read from a
@@ -1108,7 +1109,6 @@ function App() {
       selectedId: selectedIdRef.current,
       selectedLines: selectedLinesRef.current,
       filters: filtersRef.current,
-      basemap: basemapModeRef.current,
     }),
     [],
   );
@@ -1132,7 +1132,7 @@ function App() {
       window.clearTimeout(timer);
       map.off('moveend', schedule);
     };
-  }, [mapReady, urlState, selectedId, selectedLines, filters, basemapMode]);
+  }, [mapReady, urlState, selectedId, selectedLines, filters]);
 
   const lineFilter = useMemo(() => new Set(selectedLines), [selectedLines]);
 
@@ -1165,6 +1165,7 @@ function App() {
     focusLine,
     handleSelect,
     handleHover,
+    darkBasemap,
   };
   const frameInputsRef = useRef(frameInputs);
   frameInputsRef.current = frameInputs;
@@ -1191,6 +1192,7 @@ function App() {
       focusLine: activeFocusLine,
       handleSelect: onSelect,
       handleHover: onHover,
+      darkBasemap: activeDarkBasemap,
     } = frameInputsRef.current;
 
     const fleet = bucketFleet(
@@ -1225,6 +1227,7 @@ function App() {
         bounds: boundsRef.current,
         positionEpoch,
         buildModels: activeBuildModels,
+        darkBasemap: activeDarkBasemap,
       }),
     });
   }, []);
@@ -1436,6 +1439,13 @@ function App() {
   // most-recently-opened first, which is the order they were put there in.
   useAndroidBack([
     () => {
+      if (!settingsOpen) {
+        return false;
+      }
+      setSettingsOpen(false);
+      return true;
+    },
+    () => {
       if (legendDismissed) {
         return false;
       }
@@ -1458,8 +1468,14 @@ function App() {
     },
   ]);
 
-  const showLegend = useCallback(() => setLegendDismissed(false), []);
+  const showLegend = useCallback(() => {
+    setSettingsOpen(false);
+    setLegendDismissed(false);
+  }, []);
   const dismissLegend = useCallback(() => setLegendDismissed(true), []);
+  // Settings shares the legend's corner, so opening one closes the other.
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   /** Show exactly this route, replacing any current line selection. */
   const focusLineOnMap = useCallback((id: string) => {
@@ -1485,10 +1501,13 @@ function App() {
       const typing =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
         target?.isContentEditable === true;
 
       if (event.key === 'Escape') {
-        if (typing) {
+        if (settingsOpen) {
+          setSettingsOpen(false);
+        } else if (typing) {
           target?.blur();
         } else if (zenMode) {
           setZenMode(false);
@@ -1530,7 +1549,7 @@ function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [clearSelection, zenMode, toggleMode]);
+  }, [clearSelection, zenMode, toggleMode, settingsOpen]);
 
   // Follow mode: one rAF loop owns the camera for as long as it runs. Centre
   // and zoom go out together in a single jumpTo per frame — an easeTo mixed in
@@ -1627,7 +1646,7 @@ function App() {
   }, [following, selectedId, mapReady, api]);
 
   return (
-    <div className={`app-shell${zenMode ? ' zen-mode' : ''}`} data-basemap={phase}>
+    <div className={`app-shell${zenMode ? ' zen-mode' : ''}`} data-basemap={darkBasemap ? 'dark' : 'light'}>
       <div className="map" ref={mapContainerRef} />
       {zenMode ? (
         <button
@@ -1658,12 +1677,16 @@ function App() {
         onShare={handleShare}
         shareCopied={shareCopied}
         onShowLegend={showLegend}
+        onShowSettings={openSettings}
         bearing={bearing}
         onResetNorth={resetNorth}
         zenMode={zenMode}
         onToggleZen={toggleZen}
       />
-      {legendDismissed ? null : <Legend onDismiss={dismissLegend} />}
+      {legendDismissed || settingsOpen ? null : <Legend onDismiss={dismissLegend} />}
+      {settingsOpen ? (
+        <Settings mapStyle={mapStyle} onMapStyleChange={setMapStyle} onClose={closeSettings} />
+      ) : null}
       <Sidebar
         open={sidebarOpen}
         onToggleOpen={toggleSidebar}
@@ -1679,8 +1702,6 @@ function App() {
         onClearLines={clearLines}
         showRoutes={showRoutes}
         onToggleRoutes={toggleRoutes}
-        basemapMode={basemapMode}
-        onBasemapModeChange={setBasemapMode}
         favoriteLines={favoriteLines}
         onToggleFavoriteLine={toggleFavoriteLine}
         matchingStops={matchingStops}

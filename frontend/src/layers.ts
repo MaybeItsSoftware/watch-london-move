@@ -35,6 +35,8 @@ const DOT_RADIUS_BUS = 2.6;
 const DOT_RADIUS_RAIL = 4.2;
 const DOT_RADIUS_SELECTED = 8;
 const DOT_CASING: [number, number, number, number] = [11, 15, 26, 150];
+/** A dark outline disappears into a dark basemap, and the dot's edge with it. */
+const DOT_CASING_ON_DARK: [number, number, number, number] = [232, 237, 250, 190];
 
 /** Alpha applied to vehicles that are not on the focused line. */
 const DIMMED_ALPHA = 45;
@@ -442,6 +444,7 @@ export type VehicleLayerOptions = {
   /** Injected once `./model-layers` has been dynamically imported; until then
    *  the map stays in its dot band regardless of zoom. */
   buildModels: ModelLayerBuilder | null;
+  darkBasemap?: boolean;
 };
 
 export type ModelLayerBuilder = (params: {
@@ -468,6 +471,7 @@ export function buildVehicleLayers({
   bounds,
   positionEpoch,
   buildModels,
+  darkBasemap = false,
 }: VehicleLayerOptions) {
   const modelOpacity = clamp01((zoom - LOD_MIN_ZOOM) / (LOD_MAX_ZOOM - LOD_MIN_ZOOM));
   const dotOpacity = 1 - modelOpacity;
@@ -511,7 +515,7 @@ export function buildVehicleLayers({
         stroked: true,
         lineWidthUnits: 'pixels',
         getLineWidth: 0.9,
-        getLineColor: DOT_CASING,
+        getLineColor: darkBasemap ? DOT_CASING_ON_DARK : DOT_CASING,
         getPosition: (d) => d.position,
         getRadius: (d) =>
           emphasis(d)

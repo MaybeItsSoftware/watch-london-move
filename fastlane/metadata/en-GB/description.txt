@@ -11,7 +11,7 @@ WHAT YOU CAN DO
 • Search for a route or a line number
 • Tap any vehicle to see where it is heading and when it reaches its next stop
 • Follow a vehicle and the camera rides along with it through the streets
-• Watch the basemap follow London's daylight — bright by day, dark at night
+• Choose from five map styles, light or dark, in Settings
 
 No account. No ads. Just the network, moving.
 
