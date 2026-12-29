@@ -184,6 +184,7 @@ Per-package scripts: see the root [`package.json`](package.json) for
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). The archived `legacy/` tree retains its
+AGPL-3.0 — see [LICENSE](LICENSE). Code released earlier under MIT keeps that
+notice in [NOTICE.md](NOTICE.md). The archived `legacy/` tree retains its
 original licences (© 2010 Matthew Somerville, MIT; PDMarker LGPL) as
 described in [`legacy/README`](legacy/README).
