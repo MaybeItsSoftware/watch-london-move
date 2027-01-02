@@ -18,7 +18,7 @@ jobs:
   build:
     name: Xcode 27 build and launch
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -66,18 +66,25 @@ jobs:
           sleep 120
 
       - name: Launch in the simulator
-        timeout-minutes: 10
+        timeout-minutes: 45
         run: |
           set -x
-          device="$DEVICE"
           id=uk.co.maybeitssoftware.watchlondonmove
           app="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
-          xcrun simctl install "$device" "$app"
-          xcrun simctl launch "$device" "$id"
+          xcrun simctl install "$DEVICE" "$app"
+          pid=$(xcrun simctl launch "$DEVICE" "$id" | awk '{print $NF}')
           sleep 45
-          xcrun simctl io "$device" screenshot launch.png
-          xcrun simctl spawn "$device" launchctl list | grep "$id" | awk '$1 != "-"' | grep . \
-            || { echo "::error::The app is not running 45 seconds after launch."; exit 1; }
+          xcrun simctl io "$DEVICE" screenshot launch.png
+          # A simulator app is an ordinary process on the runner. Asking the
+          # host is quick; asking the busy simulator has taken many minutes.
+          ps -p "$pid" -o command= | grep -F App.app \
+            || { echo "::error::The app is no longer running."; exit 1; }
+
+      # The running simulator starves the runner enough to stall the upload.
+      - name: Shut down the simulator
+        if: always()
+        timeout-minutes: 10
+        run: xcrun simctl shutdown all
 
       - uses: actions/upload-artifact@v4
         if: always()
