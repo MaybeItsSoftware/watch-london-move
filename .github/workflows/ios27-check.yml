@@ -84,6 +84,8 @@ jobs:
       - name: Shut down the simulator
         if: always()
         timeout-minutes: 10
+        # Only tidying up: a slow shutdown must not fail a passed launch.
+        continue-on-error: true
         run: xcrun simctl shutdown all
 
       - uses: actions/upload-artifact@v4
